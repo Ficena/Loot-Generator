@@ -356,4 +356,667 @@
       color: var(--accent);
       background: rgba(224, 179, 90, 0.14);
       border: 1px solid rgba(224, 179, 90, 0.35);
-      padding:
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+
+    .history-wrap {
+      margin-top: 16px;
+    }
+    .history-item {
+      border-left: 2px solid var(--accent-dark);
+      padding: 6px 0 6px 12px;
+      margin-bottom: 10px;
+      font-size: 12px;
+      color: #cfd9e4;
+    }
+    .history-item .h-head {
+      display: flex;
+      justify-content: space-between;
+      color: var(--accent);
+      font-weight: 700;
+      margin-bottom: 2px;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%) translateY(16px);
+      background: var(--accent);
+      color: #14191e;
+      font-weight: 700;
+      font-size: 13px;
+      padding: 9px 16px;
+      border-radius: 999px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      z-index: 50;
+    }
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    @media (max-width: 1060px) {
+      .container {
+        grid-template-columns: 300px 1fr;
+      }
+      .pinned-aside {
+        grid-column: 1 / -1;
+        position: static;
+      }
+    }
+
+    @media (max-width: 760px) {
+      .container {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <header class="topbar">
+    <div class="brand">
+      <h1>Ficena Loot Generator</h1>
+      <span>Random Treasure, Trinkets &amp; Plot Hooks</span>
+    </div>
+    <div class="top-actions">
+      <a id="mapLink" href="#" class="btn" style="display:none;">Map</a>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Filters Sidebar -->
+    <section class="panel">
+      <div class="panel-title">
+        <span>Loot Filters</span>
+        <button id="btnResetFilters" class="btn" type="button" style="padding:3px 8px;font-size:11px;">Reset</button>
+      </div>
+
+      <div class="filter-group">
+        <label class="group-label">Location / Environment</label>
+        <div class="chips" id="envChips"></div>
+      </div>
+
+      <div class="filter-group">
+        <label class="group-label">Wealth / Tier</label>
+        <div class="chips" id="wealthChips"></div>
+      </div>
+
+      <div class="filter-group">
+        <label class="group-label">Container / Source</label>
+        <select id="containerSelect">
+          <option value="any">Any Source</option>
+          <option value="pocket">Pocket / Pickpocket / Corpse</option>
+          <option value="chest">Chest / Strongbox / Safe</option>
+          <option value="crate">Crate / Barrel / Sack</option>
+          <option value="desk">Desk / Bookshelf / Drawer</option>
+          <option value="altar">Altar / Pedestal / Shrine</option>
+        </select>
+      </div>
+
+      <div class="filter-group">
+        <label class="group-label">Item Categories (Multi-Select)</label>
+        <div class="chips" id="catChips"></div>
+      </div>
+
+      <div class="filter-group">
+        <label class="group-label">
+          <span>Party Level / CR</span>
+          <strong id="levelVal">5</strong>
+        </label>
+        <input id="levelSlider" type="range" min="1" max="20" value="5" />
+      </div>
+
+      <div class="filter-group">
+        <label class="group-label">
+          <span>Number of Items</span>
+          <strong id="countVal">5</strong>
+        </label>
+        <input id="countSlider" type="range" min="1" max="12" value="5" />
+      </div>
+
+      <label class="toggle-row">
+        <span>Include Coins &amp; Currency</span>
+        <input id="toggleCoins" type="checkbox" checked />
+      </label>
+
+      <label class="toggle-row">
+        <span>Include Ficena-Flavored Loot</span>
+        <input id="toggleFicena" type="checkbox" checked />
+      </label>
+
+      <div class="gen-bar">
+        <button id="btnGenerate" class="btn btn-primary" type="button">Roll Loot</button>
+      </div>
+    </section>
+
+    <!-- Main Roll Column -->
+    <section class="panel">
+      <div class="panel-title">
+        <span id="resultHeader">Generated Loot</span>
+        <span id="resultContext" style="color:var(--muted);text-transform:none;letter-spacing:0;font-size:11.5px;"></span>
+      </div>
+
+      <div class="summary-strip">
+        <div class="stat-box">
+          <span>Coins (GP Value)</span>
+          <b id="statCoins">0 gp</b>
+        </div>
+        <div class="stat-box">
+          <span>Items Value</span>
+          <b id="statItemsVal">0 gp</b>
+        </div>
+        <div class="stat-box">
+          <span>Total Haul</span>
+          <b id="statTotal">0 gp</b>
+        </div>
+      </div>
+
+      <div class="output-actions">
+        <button id="btnCopy" class="btn" type="button">Copy Loot</button>
+        <button id="btnSaveStash" class="btn" type="button">Save to History</button>
+      </div>
+
+      <div id="lootList" class="loot-list">
+        <div class="empty-state">Pick your filters on the left and tap <strong>Roll Loot</strong> to generate treasure.</div>
+      </div>
+
+      <div class="history-wrap" id="historyWrap" style="display:none;">
+        <div class="panel-title" style="margin-top:20px;">
+          <span>Saved Roll History</span>
+          <button id="btnClearHistory" class="btn" type="button" style="padding:3px 8px;font-size:11px;">Clear</button>
+        </div>
+        <div id="historyList"></div>
+      </div>
+    </section>
+
+    <!-- Pinned Loot Side Tray -->
+    <aside class="panel pinned-aside">
+      <div class="panel-title">
+        <span style="display:flex;align-items:center;gap:6px;">
+          Pinned Loot
+          <span id="pinnedCount" class="pinned-count">0</span>
+        </span>
+        <button id="btnClearLocks" class="btn" type="button" style="padding:3px 8px;font-size:11px;">Unpin All</button>
+      </div>
+      <div id="pinnedList" class="loot-list">
+        <div class="empty-state">Tap <strong>Pin</strong> on any rolled item to keep it here while re-rolling the main list.</div>
+      </div>
+    </aside>
+  </main>
+
+  <div id="toast" class="toast">Copied to clipboard!</div>
+
+  <script>
+    const MAP_URL = "";
+
+    const ENVIRONMENTS = [
+      { id: "any", label: "Any" },
+      { id: "cave", label: "Cave / Dungeon" },
+      { id: "city", label: "City Street" },
+      { id: "home", label: "Home / Estate" },
+      { id: "tavern", label: "Tavern / Inn" },
+      { id: "forest", label: "Forest / Ruins" },
+      { id: "ship", label: "Ship / Port" },
+      { id: "shop", label: "Shop / Guild" },
+      { id: "temple", label: "Temple / Shrine" }
+    ];
+
+    const WEALTH_TIERS = [
+      { id: "destitute", label: "Destitute", coinMult: 0.25, maxRarity: 0 },
+      { id: "poor", label: "Poor", coinMult: 0.6, maxRarity: 1 },
+      { id: "modest", label: "Modest", coinMult: 1.0, maxRarity: 1 },
+      { id: "comfortable", label: "Comfortable", coinMult: 1.8, maxRarity: 2 },
+      { id: "rich", label: "Rich", coinMult: 3.5, maxRarity: 3 },
+      { id: "hoard", label: "Hoard / Royal", coinMult: 8.0, maxRarity: 4 }
+    ];
+
+    const CATEGORIES = [
+      { id: "trinket", label: "Trinkets" },
+      { id: "valuable", label: "Valuables & Art" },
+      { id: "gear", label: "Gear & Weapons" },
+      { id: "consumable", label: "Potions / Food" },
+      { id: "magic", label: "Magic Items" },
+      { id: "hook", label: "Lore / Hooks" },
+      { id: "wild", label: "Wild Animal" },
+      { id: "fey", label: "Fey" },
+      { id: "dwarven", label: "Dwarven" },
+      { id: "elven", label: "Elven" }
+    ];
+
+    const RARITY_ORDER = ["common", "uncommon", "rare", "very-rare", "legendary"];
+    const RARITY_LABELS = {
+      "common": "Common",
+      "uncommon": "Uncommon",
+      "rare": "Rare",
+      "very-rare": "Very Rare",
+      "legendary": "Legendary"
+    };
+
+    const LOOT_ITEMS = [
+      // --- TRINKETS ---
+      { name: "Bent Copper Ring", cat: "trinket", rarity: "common", val: 0.2, env: ["city","tavern","home","cave"], minW: 0, maxW: 2, desc: "Worn smooth on the inside, probably dropped in a hurry." },
+      { name: "Carved Wooden Pipe", cat: "trinket", rarity: "common", val: 0.5, env: ["tavern","home","forest","city"], minW: 0, maxW: 3, desc: "Smells faintly of cheap sweet-leaf and hearth smoke." },
+      { name: "Loaded Bone Dice", cat: "trinket", rarity: "common", val: 1, env: ["tavern","city","ship"], minW: 0, maxW: 3, desc: "Subtly weighted to favor sixes—dangerous to use around locals." },
+      { name: "Tarnished Locket", cat: "trinket", rarity: "common", val: 2, env: ["home","city","cave","forest"], minW: 0, maxW: 3, desc: "Holds a faded charcoal sketch of a smiling child." },
+      { name: "Brass Compass (Slightly Off)", cat: "trinket", rarity: "common", val: 3, env: ["ship","forest","cave"], minW: 1, maxW: 3, desc: "Always points a few degrees west of true north." },
+      { name: "Wax-Sealed Love Letter", cat: "trinket", rarity: "common", val: 0, env: ["home","tavern","city","ship"], minW: 0, maxW: 4, desc: "Never delivered. The handwriting is neat but hurried." },
+      { name: "Jar of Glow-Moss", cat: "trinket", rarity: "common", val: 4, env: ["cave","forest","temple"], minW: 0, maxW: 4, desc: "Emits a faint greenish light enough to read a map by." },
+      { name: "Small Key on a Twine", cat: "trinket", rarity: "common", val: 0, env: ["city","home","tavern","shop"], minW: 0, maxW: 3, desc: "Marked with the scratched numeral '4' on the bow." },
+      { name: "Polished River Pebble", cat: "trinket", rarity: "common", val: 0.5, env: ["cave","forest","temple"], minW: 0, maxW: 2, desc: "Unusually smooth and strangely warm to the touch." },
+      { name: "Snuffed Prayer Candle", cat: "trinket", rarity: "common", val: 0.5, env: ["temple","home","cave"], minW: 0, maxW: 3, desc: "Carved with tiny protective sigils along the wax." },
+      { name: "Broken Spyglass Lens", cat: "trinket", rarity: "common", val: 5, env: ["ship","shop","cave"], minW: 1, maxW: 3, desc: "Cracked at the edge, still magnifies small print nicely." },
+      { name: "Silver-Tipped Quill", cat: "trinket", rarity: "common", val: 6, env: ["home","shop","temple","city"], minW: 2, maxW: 5, desc: "Writes cleanly without blotting, prized by merchants." },
+      { name: "Imperial Ration Token", cat: "trinket", rarity: "common", val: 1, env: ["city","tavern","shop","home"], minW: 0, maxW: 2, ficena: true, desc: "Stamped iron coin good for one loaf and salt beef at an Imperial depot." },
+      { name: "Lake Antioch Ghost-Glass", cat: "trinket", rarity: "uncommon", val: 15, env: ["cave","ship","temple","forest"], minW: 1, maxW: 4, ficena: true, desc: "A thumb-sized piece of clouded glass that faintly shimmers green in the dark." },
+      { name: "Halfling Oak-Leaf Charm", cat: "trinket", rarity: "common", val: 3, env: ["forest","home","tavern"], minW: 0, maxW: 3, ficena: true, desc: "Woven from bark and twine near the Oak of Mamre; said to bring calm weather." },
+
+      // --- VALUABLES & ART ---
+      { name: "Pair of Pewter Candlesticks", cat: "valuable", rarity: "common", val: 8, env: ["home","tavern","temple"], minW: 1, maxW: 3, desc: "Heavy and slightly dented, but easy to fence." },
+      { name: "Bolt of Dyed Wool", cat: "valuable", rarity: "common", val: 12, env: ["shop","ship","home"], minW: 1, maxW: 3, desc: "Deep crimson dye, untouched by moths or damp." },
+      { name: "Pouch of Uncut Agates", cat: "valuable", rarity: "common", val: 25, env: ["cave","shop","forest"], minW: 1, maxW: 4, desc: "Five banded stones ready for a jeweler's wheel." },
+      { name: "Silver Signet Ring", cat: "valuable", rarity: "uncommon", val: 35, env: ["home","city","cave","tavern"], minW: 2, maxW: 4, desc: "Bears a worn crest of a hound leaping a wall." },
+      { name: "Bronze Astrolabe", cat: "valuable", rarity: "uncommon", val: 75, env: ["ship","shop","home","temple"], minW: 3, maxW: 5, desc: "Intricate rotating rings etched with constellations." },
+      { name: "Gilded Goblet Set (4)", cat: "valuable", rarity: "uncommon", val: 120, env: ["home","temple","cave"], minW: 3, maxW: 5, desc: "Gold-washed rims with tiny recessed garnets." },
+      { name: "Velvet Pouch of Pearls", cat: "valuable", rarity: "rare", val: 250, env: ["ship","home","shop","city"], minW: 3, maxW: 5, desc: "Six matched lustrous pearls wrapped in oiled silk." },
+      { name: "Illuminated Vellum Tome", cat: "valuable", rarity: "rare", val: 300, env: ["temple","home","shop"], minW: 3, maxW: 5, desc: "Gold-leaf borders depicting the founding of ancient cities." },
+      { name: "Jeweled Ceremonial Dagger", cat: "valuable", rarity: "rare", val: 450, env: ["home","temple","cave"], minW: 4, maxW: 5, desc: "Unsuited for real combat, but the pommel emerald is genuine." },
+      { name: "Solid Gold Idol", cat: "valuable", rarity: "very-rare", val: 1200, env: ["cave","temple","forest"], minW: 4, maxW: 5, desc: "Surprisingly heavy and faintly etched in forgotten script." },
+      { name: "Shurish Glacial Gem", cat: "valuable", rarity: "rare", val: 350, env: ["cave","shop","home"], minW: 3, maxW: 5, ficena: true, desc: "A pale blue crystal mined beneath Shur-Tor that never feels warm." },
+      { name: "Tyrean Sea-Silk Sash", cat: "valuable", rarity: "uncommon", val: 90, env: ["ship","home","shop","city"], minW: 2, maxW: 5, ficena: true, desc: "Iridescent waterproof fabric traded up from the submerged city of Tyre." },
+      { name: "Royal Emerald Tiara", cat: "valuable", rarity: "legendary", val: 3500, env: ["home","cave","temple"], minW: 5, maxW: 5, desc: "A breathtaking crown fit for a sovereign or museum vault." },
+
+      // --- GEAR & WEAPONS ---
+      { name: "50 ft. Hempen Rope & Hook", cat: "gear", rarity: "common", val: 2, env: ["cave","ship","forest","shop"], minW: 0, maxW: 3, desc: "Frayed slightly but still holds a full climber's weight." },
+      { name: "Set of Thieves' Tools", cat: "gear", rarity: "common", val: 25, env: ["city","tavern","cave","shop"], minW: 1, maxW: 4, desc: "Picks, tension wrenches, and a tiny oil vial in leather." },
+      { name: "Dagger (Balanced Hilt)", cat: "gear", rarity: "common", val: 5, env: ["tavern","city","cave","ship"], minW: 0, maxW: 3, desc: "Well-oiled edge, easy to tuck into a boot." },
+      { name: "Healer's Kit", cat: "gear", rarity: "common", val: 5, env: ["home","shop","temple","forest"], minW: 1, maxW: 3, desc: "Clean linen bandages, salves, and bone needles (10 uses)." },
+      { name: "Fine Steel Rapier", cat: "gear", rarity: "uncommon", val: 40, env: ["home","shop","city"], minW: 2, maxW: 4, desc: "Basket hilt inlaid with blackened brass wire." },
+      { name: "Darkwood Shortbow & Quiver", cat: "gear", rarity: "common", val: 30, env: ["forest","cave","shop"], minW: 1, maxW: 3, desc: "Comes with 18 goose-fletched arrows." },
+      { name: "Reinforced Chain Shirt", cat: "gear", rarity: "uncommon", val: 60, env: ["cave","shop","ship","home"], minW: 2, maxW: 4, desc: "Riveted rings lined with padded wool underneath." },
+      { name: "Silvered Shortsword", cat: "gear", rarity: "uncommon", val: 120, env: ["cave","temple","home","shop"], minW: 3, maxW: 5, desc: "Gleams bright under moonlight; ideal against lycanthropes." },
+      { name: "Navigator's Tools", cat: "gear", rarity: "common", val: 25, env: ["ship","shop"], minW: 1, maxW: 4, desc: "Sextant, dividers, and waxed coastal charts." },
+      { name: "Sinaian Dwarven Maul", cat: "gear", rarity: "uncommon", val: 85, env: ["cave","shop","home"], minW: 2, maxW: 5, ficena: true, desc: "Chunky, geometric steel head stamped with Petra quarry marks." },
+
+      // --- CONSUMABLES ---
+      { name: "Waterskin of Cheap Ale", cat: "consumable", rarity: "common", val: 0.5, env: ["tavern","city","cave","ship"], minW: 0, maxW: 2, desc: "Warm and slightly sour, but potable." },
+      { name: "Bundle of Dry Rations (3 Days)", cat: "consumable", rarity: "common", val: 1.5, env: ["cave","forest","ship","tavern"], minW: 0, maxW: 3, desc: "Hardtack, dried figs, and smoked jerky." },
+      { name: "Potion of Healing", cat: "consumable", rarity: "common", val: 50, env: ["cave","shop","temple","home","tavern"], minW: 1, maxW: 5, desc: "Ruby-red liquid that restores 2d4+2 HP." },
+      { name: "Antitoxin Vial", cat: "consumable", rarity: "common", val: 50, env: ["cave","forest","shop","temple"], minW: 1, maxW: 4, desc: "Bitter amber draught granting advantage vs. poison for 1 hr." },
+      { name: "Bottle of Elven Vintage", cat: "consumable", rarity: "uncommon", val: 65, env: ["home","tavern","ship","shop"], minW: 3, maxW: 5, ficena: true, desc: "Aged honey-wine bottled near Ophir; smooth and floral." },
+      { name: "Potion of Greater Healing", cat: "consumable", rarity: "uncommon", val: 150, env: ["cave","temple","shop","home"], minW: 3, maxW: 5, desc: "Bright crimson elixir restoring 4d4+4 HP." },
+      { name: "Spell Scroll (2nd Level)", cat: "consumable", rarity: "uncommon", val: 150, env: ["temple","home","cave","shop"], minW: 2, maxW: 5, desc: "Crisp parchment inked with shimmering silver runes." },
+      { name: "Elixir of Water Breathing", cat: "consumable", rarity: "rare", val: 300, env: ["ship","cave","temple","shop"], minW: 3, maxW: 5, desc: "Murky teal vial that tastes faintly of kelp and salt." },
+      { name: "Potion of Superior Healing", cat: "consumable", rarity: "rare", val: 450, env: ["cave","temple","home"], minW: 4, maxW: 5, desc: "Restores 8d4+8 HP; glows warmly in the hand." },
+
+      // --- MAGIC ITEMS ---
+      { name: "Cloak of Billowing", cat: "magic", rarity: "common", val: 75, env: ["home","city","shop","tavern"], minW: 1, maxW: 4, desc: "Flutters dramatically on command, even without wind." },
+      { name: "Everburning Lantern", cat: "magic", rarity: "common", val: 100, env: ["cave","ship","temple","home"], minW: 1, maxW: 4, desc: "Burns forever without oil; casts bright light 30 ft." },
+      { name: "Bag of Holding", cat: "magic", rarity: "uncommon", val: 400, env: ["cave","shop","home","ship"], minW: 2, maxW: 5, desc: "Worn leather satchel that holds far more than it appears." },
+      { name: "+1 Weapon (DM's Choice)", cat: "magic", rarity: "uncommon", val: 500, env: ["cave","temple","home","shop"], minW: 2, maxW: 5, desc: "Finely forged and always razor-sharp; +1 to attack & damage." },
+      { name: "Boots of Elvenkind", cat: "magic", rarity: "uncommon", val: 450, env: ["forest","cave","home"], minW: 2, maxW: 5, desc: "Soft forest-green leather that silences footsteps completely." },
+      { name: "Ring of Protection", cat: "magic", rarity: "rare", val: 1500, env: ["cave","home","temple"], minW: 3, maxW: 5, desc: "Brushed gold band granting +1 AC and +1 to saving throws." },
+      { name: "Amulet of Proof vs. Detection", cat: "magic", rarity: "rare", val: 1200, env: ["home","city","temple","cave"], minW: 3, maxW: 5, desc: "Shields the wearer from divination and scrying sensors." },
+      { name: "Rusting Lumeria Anchor Shard", cat: "magic", rarity: "rare", val: 900, env: ["cave","ship","temple","forest"], minW: 3, maxW: 5, ficena: true, desc: "Iron sliver from Lake Antioch. Once per day, cast Dispel Magic (3rd lvl)." },
+      { name: "Cloak of Displacement", cat: "magic", rarity: "rare", val: 2500, env: ["cave","home","forest"], minW: 4, maxW: 5, desc: "Projects a shimmering illusion making attacks against you have disadvantage." },
+      { name: "+2 Shield or Armor", cat: "magic", rarity: "very-rare", val: 4500, env: ["cave","temple","home"], minW: 4, maxW: 5, desc: "Masterwork enchanted defense gleaming with faint runic lines." },
+      { name: "Ring of Three Wishes (1 Left)", cat: "magic", rarity: "legendary", val: 15000, env: ["cave","temple","home"], minW: 5, maxW: 5, desc: "Two settings are dark, empty craters; the final ruby pulses gently." },
+
+      // --- LORE & PLOT HOOKS ---
+      { name: "Torn Shipping Manifest", cat: "hook", rarity: "common", val: 0, env: ["ship","tavern","city","shop"], minW: 0, maxW: 5, ficena: true, desc: "Lists '3 unmarked crates — Port of Ophir → Sidon' with a smudged crimson seal." },
+      { name: "Folded Wanted Notice", cat: "hook", rarity: "common", val: 0, env: ["tavern","city","shop"], minW: 0, maxW: 4, desc: "Offers 150 gp for information on a missing courier last seen heading east." },
+      { name: "Babel Diplomatic Pass (Expired)", cat: "hook", rarity: "uncommon", val: 10, env: ["home","city","tavern","cave"], minW: 1, maxW: 5, ficena: true, desc: "Stamped by the MRC Congress—someone crossed a heavily guarded border illegally." },
+      { name: "Crude Charcoal Map", cat: "hook", rarity: "common", val: 0, env: ["cave","forest","tavern","ship"], minW: 0, maxW: 4, desc: "Shows a trail branching off the main road to a circled 'X' behind a waterfall." },
+      { name: "Coded Merchant Ledger", cat: "hook", rarity: "uncommon", val: 15, env: ["home","shop","city","ship"], minW: 2, maxW: 5, desc: "Columns of numbers that don't add up—hidden bribes paid every full moon." },
+      { name: "Ash-Stained Journal Page", cat: "hook", rarity: "common", val: 0, env: ["cave","forest","temple"], minW: 0, maxW: 5, ficena: true, desc: "Mentions ancient ruins beneath the Wastelands glowing with warm amber light." },
+
+      // --- WILD ANIMAL ---
+      { name: "Shed Antler Velvet", cat: "wild", rarity: "common", val: 6, env: ["forest","cave","shop"], minW: 0, maxW: 3, desc: "Soft, prized by herbalists and leatherworkers for poultices." },
+      { name: "Wolf-Fang Talisman", cat: "wild", rarity: "common", val: 3, env: ["forest","tavern","city"], minW: 0, maxW: 3, desc: "Drilled canine tooth strung on braided sinew." },
+      { name: "Honeycomb Wax Chunk", cat: "wild", rarity: "common", val: 4, env: ["forest","tavern","shop"], minW: 0, maxW: 3, desc: "Golden wild wax still smelling of clover and smoke." },
+      { name: "Owl Feather Bundle", cat: "wild", rarity: "uncommon", val: 18, env: ["forest","shop","temple"], minW: 1, maxW: 4, desc: "Silent-edged primary feathers sought by fletchers." },
+      { name: "Bear-Claw Necklace", cat: "wild", rarity: "uncommon", val: 35, env: ["forest","tavern","cave","home"], minW: 1, maxW: 4, desc: "Four cured claws mounted on a heavy bronze collar." },
+
+      // --- FEY ---
+      { name: "Vial of Bottled Laughter", cat: "fey", rarity: "uncommon", val: 85, env: ["forest","temple","shop","home"], minW: 1, maxW: 5, desc: "Stoppered glass that chimes softly when shaken; unsealing fills a room with giggles." },
+      { name: "Dewdrop Mirror", cat: "fey", rarity: "uncommon", val: 120, env: ["forest","home","temple"], minW: 2, maxW: 5, desc: "Never fogs; shows reflections as they were a season ago." },
+      { name: "Thorn-Briar Circlet", cat: "fey", rarity: "rare", val: 650, env: ["forest","temple","cave"], minW: 3, maxW: 5, desc: "Living silver vines that bloom tiny white blossoms when near illusions." },
+      { name: "Glamour Acorn", cat: "fey", rarity: "common", val: 20, env: ["forest","tavern","city"], minW: 0, maxW: 4, desc: "Holds a fleeting disguise for one wearer until dawn." },
+      { name: "Lantern of Unseen Paths", cat: "fey", rarity: "rare", val: 1100, env: ["forest","cave","temple"], minW: 3, maxW: 5, ficena: true, desc: "Reveals fairy rings, hidden doors, and shifted borders in Ficena." },
+
+      // --- DWARVEN ---
+      { name: "Runed Ingot Bar", cat: "dwarven", rarity: "uncommon", val: 95, env: ["cave","shop","home"], minW: 2, maxW: 5, desc: "Dense, stamped with clan assay marks that resist heat." },
+      { name: "Stone-Mason's Level", cat: "dwarven", rarity: "common", val: 22, env: ["cave","shop","temple"], minW: 1, maxW: 4, desc: "Brass-bound plumb bob that detects hollow chambers beneath floors." },
+      { name: "Mithril Rivet Pouch", cat: "dwarven", rarity: "rare", val: 550, env: ["cave","home","shop"], minW: 3, maxW: 5, desc: "A dozen featherweight fasteners fit for masterwork armor." },
+      { name: "Hearth-Hammer", cat: "dwarven", rarity: "uncommon", val: 140, env: ["cave","home","shop"], minW: 2, maxW: 5, ficena: true, desc: "Balanced forge-hammer engraved with Sinaian quarry oaths." },
+      { name: "Beard-Clasp of Iron", cat: "dwarven", rarity: "common", val: 14, env: ["cave","tavern","home"], minW: 0, maxW: 4, desc: "Inlaid with copper wire; locks shut with a satisfying click." },
+
+      // --- ELVEN ---
+      { name: "Moonlit Leaf-Cloak", cat: "elven", rarity: "uncommon", val: 320, env: ["forest","home","shop"], minW: 2, maxW: 5, desc: "Woven to shift hues with twilight shadows." },
+      { name: "Silverwood Bowstring", cat: "elven", rarity: "uncommon", val: 75, env: ["forest","shop","home"], minW: 1, maxW: 4, desc: "Taut, weatherproof cord that hums faintly when drawn." },
+      { name: "Starlight Vial", cat: "elven", rarity: "rare", val: 480, env: ["forest","temple","ship"], minW: 3, maxW: 5, desc: "Liquid silver that illuminates traps within 15 feet when uncorked." },
+      { name: "Whispering Flute", cat: "elven", rarity: "uncommon", val: 160, env: ["forest","tavern","home"], minW: 2, maxW: 5, desc: "Carved pale wood; notes carry clearly across open valleys." },
+      { name: "Dew-Etched Ring", cat: "elven", rarity: "rare", val: 950, env: ["forest","home","temple"], minW: 3, maxW: 5, ficena: true, desc: "Circlet from the Ophir groves that grants keen sight in dim light." }
+    ];
+
+    let selectedEnv = "any";
+    let selectedWealth = "modest";
+    let activeCategories = new Set(CATEGORIES.map(c => c.id));
+    let currentCoins = { gp: 0, sp: 0, cp: 0, totalGp: 0 };
+    let rolledItems = [];
+    let pinnedItems = [];
+    let savedHistory = [];
+
+    if (MAP_URL) {
+      const link = document.getElementById("mapLink");
+      link.href = MAP_URL;
+      link.style.display = "inline-flex";
+    }
+
+    function buildChips() {
+      const envEl = document.getElementById("envChips");
+      envEl.innerHTML = ENVIRONMENTS.map(e =>
+        `<button class="chip ${e.id === selectedEnv ? "active" : ""}" data-env="${e.id}" type="button">${e.label}</button>`
+      ).join("");
+      envEl.querySelectorAll(".chip").forEach(btn => {
+        btn.onclick = () => {
+          selectedEnv = btn.dataset.env;
+          envEl.querySelectorAll(".chip").forEach(b => b.classList.toggle("active", b.dataset.env === selectedEnv));
+        };
+      });
+
+      const wEl = document.getElementById("wealthChips");
+      wEl.innerHTML = WEALTH_TIERS.map(w =>
+        `<button class="chip ${w.id === selectedWealth ? "active" : ""}" data-w="${w.id}" type="button">${w.label}</button>`
+      ).join("");
+      wEl.querySelectorAll(".chip").forEach(btn => {
+        btn.onclick = () => {
+          selectedWealth = btn.dataset.w;
+          wEl.querySelectorAll(".chip").forEach(b => b.classList.toggle("active", b.dataset.w === selectedWealth));
+        };
+      });
+
+      const cEl = document.getElementById("catChips");
+      cEl.innerHTML = CATEGORIES.map(c =>
+        `<button class="chip teal ${activeCategories.has(c.id) ? "active" : ""}" data-c="${c.id}" type="button">${c.label}</button>`
+      ).join("");
+      cEl.querySelectorAll(".chip").forEach(btn => {
+        btn.onclick = () => {
+          const id = btn.dataset.c;
+          if (activeCategories.has(id)) {
+            if (activeCategories.size > 1) {
+              activeCategories.delete(id);
+              btn.classList.remove("active");
+            }
+          } else {
+            activeCategories.add(id);
+            btn.classList.add("active");
+          }
+        };
+      });
+    }
+
+    document.getElementById("levelSlider").oninput = e => {
+      document.getElementById("levelVal").textContent = e.target.value;
+    };
+    document.getElementById("countSlider").oninput = e => {
+      document.getElementById("countVal").textContent = e.target.value;
+    };
+
+    document.getElementById("btnResetFilters").onclick = () => {
+      selectedEnv = "any";
+      selectedWealth = "modest";
+      activeCategories = new Set(CATEGORIES.map(c => c.id));
+      document.getElementById("containerSelect").value = "any";
+      document.getElementById("levelSlider").value = 5;
+      document.getElementById("levelVal").textContent = "5";
+      document.getElementById("countSlider").value = 5;
+      document.getElementById("countVal").textContent = "5";
+      document.getElementById("toggleCoins").checked = true;
+      document.getElementById("toggleFicena").checked = true;
+      buildChips();
+    };
+
+    function randInt(min, max) {
+      return Math.floor(Math.random() * (max - min + 1)) + min;
+    }
+
+    function rollCoins(level, wealthObj) {
+      if (!document.getElementById("toggleCoins").checked) return { gp: 0, sp: 0, cp: 0, totalGp: 0 };
+      const base = (level * 12 + randInt(5, 25)) * wealthObj.coinMult;
+      const gp = Math.floor(base * (0.65 + Math.random() * 0.45));
+      const sp = Math.floor(randInt(0, 18) * wealthObj.coinMult);
+      const cp = (wealthObj.id === "hoard" || wealthObj.id === "rich") ? 0 : Math.floor(randInt(0, 28) * Math.max(1, wealthObj.coinMult));
+      const totalGp = Math.round((gp + sp / 10 + cp / 100) * 100) / 100;
+      return { gp, sp, cp, totalGp };
+    }
+
+    function generateLoot() {
+      const level = parseInt(document.getElementById("levelSlider").value, 10);
+      const targetCount = parseInt(document.getElementById("countSlider").value, 10);
+      const includeFicena = document.getElementById("toggleFicena").checked;
+      const container = document.getElementById("containerSelect").value;
+      const wealthIdx = WEALTH_TIERS.findIndex(w => w.id === selectedWealth);
+      const wealthObj = WEALTH_TIERS[wealthIdx];
+
+      const levelBonus = level >= 15 ? 4 : level >= 10 ? 3 : level >= 5 ? 2 : 1;
+      const allowedMaxRarity = Math.min(4, Math.max(wealthObj.maxRarity, levelBonus));
+
+      const pinnedNames = new Set(pinnedItems.map(e => e.item.name));
+
+      let pool = LOOT_ITEMS.filter(item => {
+        if (!activeCategories.has(item.cat)) return false;
+        if (!includeFicena && item.ficena) return false;
+        if (selectedEnv !== "any" && !item.env.includes(selectedEnv)) return false;
+        if (wealthIdx < item.minW || wealthIdx > item.maxW) return false;
+        if (RARITY_ORDER.indexOf(item.rarity) > allowedMaxRarity) return false;
+        return true;
+      });
+
+      if (pool.length < 3) {
+        pool = LOOT_ITEMS.filter(item => {
+          if (!activeCategories.has(item.cat)) return false;
+          if (!includeFicena && item.ficena) return false;
+          return RARITY_ORDER.indexOf(item.rarity) <= allowedMaxRarity;
+        });
+      }
+
+      const nextRolled = [];
+      const usedNames = new Set(pinnedNames);
+
+      for (let i = 0; i < targetCount; i++) {
+        const candidates = pool.filter(p => !usedNames.has(p.name));
+        const pickFrom = candidates.length ? candidates : pool;
+        if (!pickFrom.length) break;
+        const pick = pickFrom[Math.floor(Math.random() * pickFrom.length)];
+        usedNames.add(pick.name);
+        nextRolled.push({ id: `${Date.now()}-${i}-${Math.random()}`, item: pick });
+      }
+
+      rolledItems = nextRolled;
+      currentCoins = rollCoins(level, wealthObj);
+
+      const envLabel = ENVIRONMENTS.find(e => e.id === selectedEnv)?.label || "Any";
+      const contLabel = container !== "any" ? ` · ${container}` : "";
+      document.getElementById("resultContext").textContent = `${envLabel} · ${wealthObj.label} · Lvl ${level}${contLabel}`;
+      renderLoot();
+    }
+
+    function formatGp(val) {
+      if (val === 0) return "—";
+      if (val < 1) return `${Math.round(val * 10)} sp`;
+      return `${val.toLocaleString(undefined, { maximumFractionDigits: 1 })} gp`;
+    }
+
+    function getCatBadge(cat) {
+      const label = CATEGORIES.find(c => c.id === cat)?.label || cat;
+      const cls = ["wild", "fey", "dwarven", "elven"].includes(cat) ? `cat-${cat}` : "";
+      return `<span class="badge ${cls}">${label}</span>`;
+    }
+
+    function renderCard(entry, isPinned) {
+      const it = entry.item;
+      const rClass = `rarity-${it.rarity}`;
+      return `
+        <div class="loot-card ${isPinned ? "pinned" : ""}">
+          <div class="loot-main">
+            <div class="loot-head">
+              <span class="loot-name">${it.name}</span>
+              <span class="badge ${rClass}">${RARITY_LABELS[it.rarity] || it.rarity}</span>
+              ${getCatBadge(it.cat)}
+              ${it.ficena ? `<span class="badge ficena">Ficena</span>` : ""}
+            </div>
+            <div class="loot-desc">${it.desc}</div>
+            <div class="loot-meta">Est. Value: <strong>${formatGp(it.val)}</strong></div>
+          </div>
+          <button class="lock-btn ${isPinned ? "active" : ""}" data-id="${entry.id}" data-action="${isPinned ? "unpin" : "pin"}" type="button">
+            ${isPinned ? "Unpin" : "Pin"}
+          </button>
+        </div>
+      `;
+    }
+
+    function renderLoot() {
+      const list = document.getElementById("lootList");
+      const pinnedList = document.getElementById("pinnedList");
+      const pinnedCountEl = document.getElementById("pinnedCount");
+
+      const rolledVal = rolledItems.reduce((sum, e) => sum + (e.item.val || 0), 0);
+      const pinnedVal = pinnedItems.reduce((sum, e) => sum + (e.item.val || 0), 0);
+      const total = currentCoins.totalGp + rolledVal + pinnedVal;
+
+      document.getElementById("statCoins").textContent = `${currentCoins.totalGp.toLocaleString()} gp`;
+      document.getElementById("statItemsVal").textContent = `${Math.round(rolledVal + pinnedVal).toLocaleString()} gp`;
+      document.getElementById("statTotal").textContent = `${Math.round(total).toLocaleString()} gp`;
+      pinnedCountEl.textContent = String(pinnedItems.length);
+
+      const coinParts = [];
+      if (currentCoins.gp) coinParts.push(`${currentCoins.gp.toLocaleString()} gp`);
+      if (currentCoins.sp) coinParts.push(`${currentCoins.sp.toLocaleString()} sp`);
+      if (currentCoins.cp) coinParts.push(`${currentCoins.cp.toLocaleString()} cp`);
+
+      const coinCard = coinParts.length ? `
+        <div class="loot-card" style="border-color: rgba(224,179,90,0.45);">
+          <div class="loot-main">
+            <div class="loot-head">
+              <span class="loot-name" style="color:var(--accent);">Coins: ${coinParts.join(", ")}</span>
+              <span class="badge">Currency</span>
+            </div>
+            <div class="loot-meta">Total currency value: <strong>${currentCoins.totalGp.toLocaleString()} gp</strong></div>
+          </div>
+        </div>
+      ` : "";
+
+      const itemCards = rolledItems.map(entry => renderCard(entry, false)).join("");
+      list.innerHTML = coinCard + itemCards || `<div class="empty-state">No loot matched those filters—try widening your selection.</div>`;
+
+      pinnedList.innerHTML = pinnedItems.length
+        ? pinnedItems.map(entry => renderCard(entry, true)).join("")
+        : `<div class="empty-state">Tap <strong>Pin</strong> on any rolled item to keep it here while re-rolling the main list.</div>`;
+
+      list.querySelectorAll(".lock-btn").forEach(btn => {
+        btn.onclick = () => {
+          const idx = rolledItems.findIndex(e => e.id === btn.dataset.id);
+          if (idx === -1) return;
+          const [moved] = rolledItems.splice(idx, 1);
+          pinnedItems.unshift(moved);
+          renderLoot();
+        };
+      });
+
+      pinnedList.querySelectorAll(".lock-btn").forEach(btn => {
+        btn.onclick = () => {
+          const idx = pinnedItems.findIndex(e => e.id === btn.dataset.id);
+          if (idx === -1) return;
+          const [moved] = pinnedItems.splice(idx, 1);
+          rolledItems.unshift(moved);
+          renderLoot();
+        };
+      });
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById("toast");
+      t.textContent = msg;
+      t.classList.add("show");
+      setTimeout(() => t.classList.remove("show"), 1800);
+    }
+
+    function getPlainTextLoot() {
+      const ctx = document.getElementById("resultContext").textContent || "Loot Roll";
+      const lines = [`**Loot — ${ctx}**`];
+      const coinParts = [];
+      if (currentCoins.gp) coinParts.push(`${currentCoins.gp} gp`);
+      if (currentCoins.sp) coinParts.push(`${currentCoins.sp} sp`);
+      if (currentCoins.cp) coinParts.push(`${currentCoins.cp} cp`);
+      if (coinParts.length) lines.push(`• Coins: ${coinParts.join(", ")}`);
+      rolledItems.forEach(e => {
+        const val = e.item.val ? ` (${formatGp(e.item.val)})` : "";
+        lines.push(`• ${e.item.name}${val} — ${e.item.desc}`);
+      });
+      if (pinnedItems.length) {
+        lines.push(`**Pinned:**`);
+        pinnedItems.forEach(e => {
+          const val = e.item.val ? ` (${formatGp(e.item.val)})` : "";
+          lines.push(`• ${e.item.name}${val} — ${e.item.desc}`);
+        });
+      }
+      return lines.join("\n");
+    }
+
+    document.getElementById("btnGenerate").onclick = generateLoot;
+    document.getElementById("btnClearLocks").onclick = () => {
+      rolledItems = [...pinnedItems, ...rolledItems];
+      pinnedItems = [];
+      renderLoot();
+    };
+    document.getElementById("btnCopy").onclick = async () => {
+      if (!rolledItems.length && !pinnedItems.length && !currentCoins.totalGp) return;
+      try {
+        await navigator.clipboard.writeText(getPlainTextLoot());
+        showToast("Loot copied to clipboard!");
+      } catch {
+        showToast("Select & copy manually");
+      }
+    };
+
+    document.getElementById("btnSaveStash").onclick = () => {
+      const allItems = [...pinnedItems, ...rolledItems];
+      if (!allItems.length && !currentCoins.totalGp) return;
+      const ctx = document.getElementById("resultContext").textContent || "Loot Roll";
+      const total = document.getElementById("statTotal").textContent;
+      const names = allItems.map(e => e.item.name).join(", ");
+      savedHistory.unshift({ ctx, total, names, time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) });
+      renderHistory();
+      showToast("Saved to roll history!");
+    };
+
+    document.getElementById("btnClearHistory").onclick = () => {
+      savedHistory = [];
+      renderHistory();
+    };
+
+    function renderHistory() {
+      const wrap = document.getElementById("historyWrap");
+      const list = document.getElementById("historyList");
+      if (!savedHistory.length) {
+        wrap.style.display = "none";
+        return;
+      }
+      wrap.style.display = "block";
+      list.innerHTML = savedHistory.map(h => `
+        <div class="history-item">
+          <div class="h-head"><span>${h.ctx}</span><span>${h.total} · ${h.time}</span></div>
+          <div>${h.names || "Coins only"}</div>
+        </div>
+      `).join("");
+    }
+
+    buildChips();
+  </script>
+</body>
+</html>
