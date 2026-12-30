@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#0f1419" />
-  <title>Ficena — Loot Generator</title>
+  <title>Ficena Loot Generator</title>
   <style>
     :root {
       --bg: #0f1419;
@@ -389,7 +389,8 @@
       <span>Random Treasure, Trinkets &amp; Plot Hooks</span>
     </div>
     <div class="top-actions">
-      <a href="index.html" class="btn">← Map</a>
+      <!-- Replace href below with your map repo's full GitHub Pages URL if desired -->
+      <a id="mapLink" href="#" class="btn" style="display:none;">Map</a>
     </div>
   </header>
 
@@ -505,8 +506,10 @@
 
   <script>
     /* =====================================================================
-       FILTER DEFINITIONS
+       OPTIONAL: Set MAP_URL to your map's GitHub Pages URL to show a link
        ===================================================================== */
+    const MAP_URL = "";
+
     const ENVIRONMENTS = [
       { id: "any", label: "Any" },
       { id: "cave", label: "Cave / Dungeon" },
@@ -546,12 +549,6 @@
       "legendary": "Legendary"
     };
 
-    /* =====================================================================
-       LOOT DATABASE
-       tags = matching environments (or ["all"])
-       wealth = min wealth index (0 destitute .. 5 hoard) to max wealth index
-       ficena = true if world-specific
-       ===================================================================== */
     const LOOT_ITEMS = [
       // --- TRINKETS ---
       { name: "Bent Copper Ring", cat: "trinket", rarity: "common", val: 0.2, env: ["city","tavern","home","cave"], minW: 0, maxW: 2, desc: "Worn smooth on the inside, probably dropped in a hurry." },
@@ -630,19 +627,19 @@
       { name: "Ash-Stained Journal Page", cat: "hook", rarity: "common", val: 0, env: ["cave","forest","temple"], minW: 0, maxW: 5, ficena: true, desc: "Mentions ancient ruins beneath the Wastelands glowing with warm amber light." }
     ];
 
-    /* =====================================================================
-       STATE
-       ===================================================================== */
     let selectedEnv = "any";
     let selectedWealth = "modest";
     let activeCategories = new Set(CATEGORIES.map(c => c.id));
     let currentCoins = { gp: 0, sp: 0, cp: 0, totalGp: 0 };
-    let currentItems = []; // [{ item, locked, id }]
+    let currentItems = [];
     let savedHistory = [];
 
-    /* =====================================================================
-       BUILD FILTER CHIPS
-       ===================================================================== */
+    if (MAP_URL) {
+      const link = document.getElementById("mapLink");
+      link.href = MAP_URL;
+      link.style.display = "inline-flex";
+    }
+
     function buildChips() {
       const envEl = document.getElementById("envChips");
       envEl.innerHTML = ENVIRONMENTS.map(e =>
@@ -707,21 +704,16 @@
       buildChips();
     };
 
-    /* =====================================================================
-       LOOT ROLLING LOGIC
-       ===================================================================== */
     function randInt(min, max) {
       return Math.floor(Math.random() * (max - min + 1)) + min;
     }
 
     function rollCoins(level, wealthObj) {
-      const includeCoins = document.getElementById("toggleCoins").checked;
-      if (!includeCoins) return { gp: 0, sp: 0, cp: 0, totalGp: 0 };
-
+      if (!document.getElementById("toggleCoins").checked) return { gp: 0, sp: 0, cp: 0, totalGp: 0 };
       const base = (level * 12 + randInt(5, 25)) * wealthObj.coinMult;
       const gp = Math.floor(base * (0.65 + Math.random() * 0.45));
       const sp = Math.floor(randInt(0, 18) * wealthObj.coinMult);
-      const cp = wealthObj.id === "hoard" || wealthObj.id === "rich" ? 0 : Math.floor(randInt(0, 28) * Math.max(1, wealthObj.coinMult));
+      const cp = (wealthObj.id === "hoard" || wealthObj.id === "rich") ? 0 : Math.floor(randInt(0, 28) * Math.max(1, wealthObj.coinMult));
       const totalGp = Math.round((gp + sp / 10 + cp / 100) * 100) / 100;
       return { gp, sp, cp, totalGp };
     }
@@ -734,15 +726,12 @@
       const wealthIdx = WEALTH_TIERS.findIndex(w => w.id === selectedWealth);
       const wealthObj = WEALTH_TIERS[wealthIdx];
 
-      // Max rarity rises slightly with both Wealth and Party Level
       const levelBonus = level >= 15 ? 4 : level >= 10 ? 3 : level >= 5 ? 2 : 1;
       const allowedMaxRarity = Math.min(4, Math.max(wealthObj.maxRarity, levelBonus));
 
-      // Keep locked items
       const lockedItems = currentItems.filter(entry => entry.locked);
       const lockedNames = new Set(lockedItems.map(e => e.item.name));
 
-      // Filter pool
       let pool = LOOT_ITEMS.filter(item => {
         if (!activeCategories.has(item.cat)) return false;
         if (!includeFicena && item.ficena) return false;
@@ -752,7 +741,6 @@
         return true;
       });
 
-      // Soft fallback if filters are ultra-narrow
       if (pool.length < 3) {
         pool = LOOT_ITEMS.filter(item => {
           if (!activeCategories.has(item.cat)) return false;
