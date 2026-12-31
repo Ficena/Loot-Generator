@@ -41,15 +41,19 @@
 
       --radius: 10px;
       --shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+      --font-sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     }
 
-    * { box-sizing: border-box; }
+    * {
+      box-sizing: border-box;
+      font-family: var(--font-sans);
+    }
 
     body {
       margin: 0;
       background: radial-gradient(circle at top right, #192331 0%, var(--bg) 52%, #0a0e13 100%);
       color: var(--text);
-      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-family: var(--font-sans);
       min-height: 100vh;
       line-height: 1.45;
     }
@@ -93,9 +97,9 @@
 
     .brand h1 {
       margin: 0;
-      font-family: Georgia, "Times New Roman", serif;
+      font-family: var(--font-sans);
       font-size: 1.28rem;
-      letter-spacing: 0.02em;
+      letter-spacing: 0.01em;
       color: var(--gold-bright);
     }
 
@@ -228,10 +232,11 @@
       justify-content: space-between;
       gap: 8px;
       margin: 0 0 12px;
-      font-family: Georgia, "Times New Roman", serif;
+      font-family: var(--font-sans);
       font-size: 1.02rem;
+      font-weight: 700;
       color: var(--gold-bright);
-      letter-spacing: 0.02em;
+      letter-spacing: 0.01em;
     }
 
     .filter-group {
@@ -477,7 +482,7 @@
       display: flex;
       flex-wrap: wrap;
       gap: 10px;
-      font-family: Georgia, "Times New Roman", serif;
+      font-family: var(--font-sans);
       font-size: 1.05rem;
       font-weight: 700;
     }
@@ -505,7 +510,6 @@
       gap: 8px;
       background: var(--surface);
       border: 1px solid var(--border);
-      border-left: 3px solid var(--r-common);
       border-radius: var(--radius);
       padding: 13px 14px;
       transition: transform 0.12s ease, border-color 0.15s ease;
@@ -522,11 +526,6 @@
       box-shadow: 0 0 0 1px rgba(212, 168, 67, 0.28);
     }
 
-    .loot-card[data-rarity="uncommon"] { border-left-color: var(--r-uncommon); }
-    .loot-card[data-rarity="rare"] { border-left-color: var(--r-rare); }
-    .loot-card[data-rarity="very-rare"] { border-left-color: var(--r-very-rare); }
-    .loot-card[data-rarity="legendary"] { border-left-color: var(--r-legendary); }
-
     .card-top {
       display: flex;
       align-items: flex-start;
@@ -536,8 +535,9 @@
 
     .card-name {
       margin: 0;
-      font-family: Georgia, "Times New Roman", serif;
-      font-size: 1.02rem;
+      font-family: var(--font-sans);
+      font-size: 1.0rem;
+      font-weight: 700;
       line-height: 1.25;
       color: var(--text);
     }
@@ -938,7 +938,7 @@
       <!-- Rarity Odds & Pool -->
       <div class="panel">
         <div class="status-bar">
-          <strong style="font-family:Georgia,serif;color:var(--gold-bright);">Rarity Scale</strong>
+          <strong style="color:var(--gold-bright);">Rarity Scale</strong>
           <span class="pool-badge" id="poolBadge">Matching pool: <strong>0</strong> items</span>
         </div>
         <div class="rarity-bar" id="rarityBar"></div>
@@ -1001,7 +1001,7 @@
     <div class="modal">
       <div class="modal-head">
         <div>
-          <h2 id="catalogModalTitle" style="margin:0;font-family:Georgia,serif;color:var(--gold-bright);font-size:1.1rem;">Complete Loot Catalog</h2>
+          <h2 id="catalogModalTitle" style="margin:0;color:var(--gold-bright);font-size:1.1rem;font-weight:700;">Complete Loot Catalog</h2>
           <div class="brand-sub" id="catalogMatchCount">500 / 500 items</div>
         </div>
         <button class="btn btn-sm" id="closeCatalogBtn" type="button">Close ✕</button>
@@ -1100,7 +1100,7 @@
     };
 
     // =========================================================================
-    // COMPLETE 500-ITEM LOOT CATALOG (INLINE)
+    // COMPLETE LOOT CATALOG (INLINE)
     // =========================================================================
     const LOOT_ITEMS = [
       { name: "Dagger", cat: "gear", rarity: "common", val: 2, env: ["city", "tavern", "cave", "shop"], sources: ["body", "pocket", "crate"], minW: 0, maxW: 3, desc: "A plain, dependable blade easy to conceal in a boot or belt." },
