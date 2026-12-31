@@ -145,9 +145,14 @@
       transition: all 0.15s ease;
     }
 
-    .btn:hover {
+    .btn:hover:not(:disabled) {
       border-color: var(--gold);
       background: var(--surface-2);
+    }
+
+    .btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
     }
 
     .btn-primary {
@@ -157,7 +162,7 @@
       font-weight: 700;
     }
 
-    .btn-primary:hover {
+    .btn-primary:hover:not(:disabled) {
       background: linear-gradient(180deg, #ecc464, #c99a34);
       transform: translateY(-1px);
     }
@@ -168,7 +173,7 @@
       border-radius: 6px;
     }
 
-    .btn-danger:hover {
+    .btn-danger:hover:not(:disabled) {
       border-color: var(--danger);
       color: var(--danger);
     }
@@ -715,7 +720,7 @@
       border-color: var(--gold);
     }
 
-    /* Modal (Browse All 500) */
+    /* Modal (Browse All) */
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -830,13 +835,13 @@
       <div>
         <h1>Ficena Loot Generator</h1>
         <div class="brand-sub">
-          <span class="count-pill" id="totalCatalogBadge">500 Items</span>
+          <span class="count-pill" id="totalCatalogBadge">0 Items</span>
           <span>10 Categories • Coins &amp; Lore • Standalone Edition</span>
         </div>
       </div>
     </div>
     <nav class="nav-actions">
-      <button class="btn btn-sm" id="openCatalogBtn" type="button">Browse All 500</button>
+      <button class="btn btn-sm" id="openCatalogBtn" type="button">Browse All</button>
       <a class="btn btn-sm" href="index.html">← Map</a>
     </nav>
   </header>
@@ -996,13 +1001,13 @@
     </aside>
   </main>
 
-  <!-- Catalog Modal (Browse All 500) -->
+  <!-- Catalog Modal (Browse All) -->
   <div class="modal-backdrop" id="catalogModal" role="dialog" aria-modal="true" aria-labelledby="catalogModalTitle">
     <div class="modal">
       <div class="modal-head">
         <div>
           <h2 id="catalogModalTitle" style="margin:0;color:var(--gold-bright);font-size:1.1rem;font-weight:700;">Complete Loot Catalog</h2>
-          <div class="brand-sub" id="catalogMatchCount">500 / 500 items</div>
+          <div class="brand-sub" id="catalogMatchCount">0 / 0 items</div>
         </div>
         <button class="btn btn-sm" id="closeCatalogBtn" type="button">Close ✕</button>
       </div>
@@ -1807,6 +1812,7 @@
       }
 
       document.getElementById("totalCatalogBadge").textContent = `${LOOT_ITEMS.length} Items`;
+      document.getElementById("openCatalogBtn").textContent = `Browse All ${LOOT_ITEMS.length}`;
     }
 
     function updateMetaAndOdds() {
@@ -1863,7 +1869,7 @@
       const totalGp = itemGp + (state.includeCoins && state.currentCoins ? state.currentCoins.totalGp : 0);
       summary.innerHTML = `<strong>${state.currentRoll.length}</strong> items • Est. total: <strong style="color:var(--gold-bright)">${totalGp.toLocaleString(undefined, { maximumFractionDigits: 2 })} gp</strong>`;
 
-      grid.innerHTML = state.currentRoll.map(item => {
+      grid.innerHTML = state.currentRoll.map((item, idx) => {
         const cm = catMetaMap.get(item.cat) || { label: item.cat, color: "#94a3b8" };
         const rm = RARITY_META[item.rarity] || RARITY_META.common;
         const pinned = state.pinnedNames.has(item.name);
@@ -1881,6 +1887,7 @@
             <p class="card-desc">${esc(item.desc)}</p>
             <div class="card-meta">Where: ${esc(item.env.join(", "))} &bull; Source: ${esc(item.sources.join(", "))}</div>
             <div class="card-actions">
+              <button class="btn btn-sm" type="button" data-action="reroll" data-index="${idx}" title="${pinned ? "Unpin to re-roll" : "Re-roll this card"}" ${pinned ? "disabled" : ""}>↻</button>
               <button class="btn btn-sm" type="button" data-action="copy-item" data-name="${esc(item.name)}">Copy</button>
               <button class="btn btn-sm ${pinned ? "btn-primary" : ""}" type="button" data-action="pin" data-name="${esc(item.name)}">${pinned ? "📌 Pinned" : "Pin"}</button>
             </div>
@@ -2023,6 +2030,43 @@
       updateMetaAndOdds();
       renderCoins();
       renderRoll();
+    }
+
+    function rerollSingleCard(index) {
+      if (index < 0 || index >= state.currentRoll.length) return;
+      const oldItem = state.currentRoll[index];
+      if (state.pinnedNames.has(oldItem.name)) {
+        toast(`Unpin "${oldItem.name}" to re-roll it`);
+        return;
+      }
+
+      const pool = getMatchingPool();
+      if (!pool.length) {
+        toast("No matching items in pool to swap with");
+        return;
+      }
+
+      const weights = getRarityWeights(state.level, state.wealth);
+      const usedNames = new Set(state.currentRoll.map(it => it.name));
+      let candidates;
+
+      if (state.allowDuplicates) {
+        candidates = pool.filter(it => it.name !== oldItem.name);
+        if (!candidates.length) candidates = pool.slice();
+      } else {
+        candidates = pool.filter(it => !usedNames.has(it.name));
+        if (!candidates.length) {
+          toast("No other unique items match your current filters");
+          return;
+        }
+      }
+
+      const picked = weightedPick(candidates, weights);
+      if (!picked) return;
+
+      state.currentRoll[index] = picked;
+      renderRoll();
+      toast(`Swapped "${oldItem.name}" → "${picked.name}"`);
     }
 
     function togglePin(name) {
@@ -2186,9 +2230,14 @@
       document.getElementById("lootGrid").addEventListener("click", e => {
         const btn = e.target.closest("button[data-action]");
         if (!btn) return;
+        const action = btn.dataset.action;
+        if (action === "reroll") {
+          rerollSingleCard(Number(btn.dataset.index));
+          return;
+        }
         const name = btn.dataset.name;
-        if (btn.dataset.action === "pin") togglePin(name);
-        if (btn.dataset.action === "copy-item") {
+        if (action === "pin") togglePin(name);
+        if (action === "copy-item") {
           const it = itemByName.get(name);
           if (it) copyText(`**${it.name}** (${RARITY_META[it.rarity]?.label || it.rarity}, ${formatValue(it.val)}) — ${it.desc}`, `Copied "${it.name}"`);
         }
